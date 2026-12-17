@@ -8,10 +8,16 @@ yalnız finalde (pist uzantısında, yanal ≤ 1500 m, eşiğe ≤ 12 NM) ve sü
 Yer izi olmayan inişlerde (ng) pist üstünde nokta yoksa yükseklik kaba kalır: cal=0, sapma hesaplanmaz.
 LTFM yazılmaz (ana üs)."""
 import sys, os, glob, json, math, csv, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cifp_lib
 DAYS, SITE, RWY = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 10
 SKIP = {'LTFM'}
 BGC = 500
 files = sorted(glob.glob(os.path.join(DAYS, '*.json')))[-N:]
+# FAA CIFP (ABD meydanları): önbellek <gün klasörü>/../cifp/<döngü>.txt
+CF = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(DAYS)), 'cifp', '*.txt')))
+CL = open(CF[-1]).read().splitlines() if CF else []; CYC = os.path.basename(CF[-1])[:6] if CF else None
+CFX = cifp_lib.fixes(CL) if CL else {}
 ads = {}
 for fn in files:
     d = json.load(open(fn)); day = d['day']
@@ -105,9 +111,20 @@ for ic, a in ads.items():
                     if al > 1852: jn = [p[0], p[1], p[2], round(al / 1852, 1)]
             out.append({'day': f['day'], 'reg': f['reg'], 'type': f['type'], 't': f['t'], 'rwy': lb[1] if lb else '', 'ga': 1 if f.get('ga') else 0, 'j': jn, 'cal': cal, 'pts': P2})
         fl[cs] = out
+    # CIFP: STAR ve yaklaşma noktaları (yerel m) ve her inişin yakınından geçtiği noktalar (yalnız iniş pistinin yaklaşmaları + STAR)
+    cifp = None
+    if CL:
+        CR = cifp_lib.procs(CL, ic, CFX)
+        if CR['fx']:
+            fxl = {n: [round(P(v[0], v[1])[0]), round(P(v[0], v[1])[1]), v[2]] for n, v in CR['fx'].items()}
+            for L2 in fl.values():
+                for f in L2:
+                    S = cifp_lib.rwfix(CR, f['rwy']) if f['rwy'] else set()
+                    f['fx'] = cifp_lib.passed(f['pts'], {k: v for k, v in fxl.items() if k in S})
+            cifp = {'cyc': CYC, 'fx': fxl, 'ap': CR['ap'], 'st': CR['st']}
     mx = max(a['bg'].values() or [1])
     bg = [[x, y, max(1, min(9, round(9 * math.log(c + 1) / math.log(mx + 1))))] for (x, y), c in a["bg"].items() if c > 3]
-    outj = {'ad': ic, 'ref': a['ref'], 'elev': a['elev'], 'days': sorted(a['days']), 'rw': [{k: v for k, v in r.items() if k not in ('ld', 'hd')} for r in R], 'bgcell': BGC, 'bg': bg, 'fl': fl}
+    outj = {'ad': ic, 'ref': a['ref'], 'elev': a['elev'], 'days': sorted(a['days']), 'rw': [{k: v for k, v in r.items() if k not in ('ld', 'hd')} for r in R], 'bgcell': BGC, 'bg': bg, 'fl': fl, **({'cifp': cifp} if cifp else {})}
     json.dump(outj, open(os.path.join(SITE, 'apr', ic + '.json'), 'w'), separators=(',', ':'))
     index['ads'][ic] = {cs: len(L) for cs, L in fl.items()}
 json.dump(index, open(os.path.join(SITE, 'apr', 'index.json'), 'w'), separators=(',', ':'))
