@@ -2,19 +2,18 @@ name: osm-kapsam
 on:
   push:
     branches: [osm-kapsam]
-    paths: ['osm/kapsam.py', 'osm/gw.py', '.github/workflows/osm-kapsam.yml']
+    paths: ['osm/gateway_dl.py', '.github/workflows/osm-kapsam.yml']
 permissions:
   contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: python3 osm/gw.py
-      - run: python3 osm/kapsam.py r
+      - run: python3 osm/gateway_dl.py osm/gw $(python3 -c "import json;print(' '.join(json.load(open('osm/ads.json'))))") LTFM LTFJ
       - if: always()
         run: |
-          git add osm/kapsam.json osm/gateway.json
-          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "osm kapsam + gateway sonucu" || true
+          git add osm/gw
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "gateway ağları" || true
           git push -q origin HEAD:osm-kapsam
