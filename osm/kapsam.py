@@ -21,7 +21,7 @@ for ic in ADS:
     err = None
     for k in range(3):
         try: E = q(ic, EPS[k % 3]); break
-        except Exception as e: err = EPS[k % 3].split('/')[2] + ': ' + (e.read()[:200].decode('utf8', 'replace') if hasattr(e, 'read') else '') + str(e); time.sleep(10)
+        except Exception as e: err = EPS[k % 3].split('/')[2] + ': ' + (e.read()[:200].decode('utf8', 'replace') if hasattr(e, 'read') else '') + str(e); time.sleep(30)
     else: out[ic] = {'err': err}; print(ic, err, flush=True); json.dump(out, open('osm/kapsam.json', 'w')); continue
     tg = lambda e: e.get('tags', {})
     tw = [e for e in E if e['type'] == 'way' and tg(e).get('aeroway') in ('taxiway', 'taxilane')]
