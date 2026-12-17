@@ -25,7 +25,11 @@ def fixes(lines):
 ROLE = {'A': 'IAF', 'B': 'IF', 'C': 'IAF', 'D': 'IAF', 'I': 'FACF', 'F': 'FAF', 'M': 'MAP'}
 def procs(lines, ad, F):
     """Meydanın STAR (PE) ve yaklaşma (PF) kayıtları → {'fx': {ad: (lat, lon, rol)}, 'ap': [{id, rw, seq, tr}], 'st': {star: [ad...]}}"""
-    fx, ap, st, done = {}, {}, {}, set()
+    fx, ap, st, done, rwe = {}, {}, {}, set(), {}
+    for l in lines:   # pist kayıtları (PG): eşik rakımı (ft), sütun 67-71
+        if len(l) > 71 and l[0] == 'S' and l[4] == 'P' and l[6:10] == ad and l[12] == 'G' and l[13:15] == 'RW':
+            try: rwe[l[15:18].strip()] = int(l[66:71])
+            except ValueError: pass
     def look(l):
         nm = l[29:34].strip(); s2 = l[36:38]; rg = l[34:36]
         if not nm or s2 == 'PG': return None, None
@@ -42,14 +46,21 @@ def procs(lines, ad, F):
             fx.setdefault(nm, [p[0], p[1], 'STAR'])
         else:
             if pid[0] not in 'IRHLX': continue          # ILS, RNAV(GPS), RNP, LOC, LDA
-            a = ap.setdefault(pid, {'id': pid, 'rw': pid[1:].rstrip('-XYZWABCDE') if len(pid) > 1 else '', 'seq': [], 'tr': {}})
+            a = ap.setdefault(pid, {'id': pid, 'rw': pid[1:].rstrip('-XYZWABCDE') if len(pid) > 1 else '', 'seq': [], 'tr': {}, 'alt': {}})
+            # irtifa kısıtı: açıklama (sütun 83: ' '/'@' at, '+', '-', 'B' arası, 'G'-'J' süzülüş), irtifa 1-2 (85-89, 90-94, ft MSL ya da FL)
+            def av(t):
+                t = t.strip()
+                if t.startswith('FL'): return int(t[2:]) * 100 if t[2:].isdigit() else None
+                return int(t) if t.isdigit() else None
+            a1, a2 = av(l[84:89]), av(l[89:94])
+            if a1 is not None and (nm not in a['alt'] or rt != 'A'): a['alt'][nm] = [l[82].strip() or '@', a1, a2]
             if rt != 'A' and pid in done: continue          # MAP sonrası (pas geçme) yolu alınmaz
             L = a['tr'].setdefault(tr, []) if rt == 'A' else a['seq']
             if role == 'MAP': done.add(pid); continue
             if nm not in L: L.append(nm)
             old = fx.get(nm)
             if not old or old[2] in ('', 'STAR') or (role in ('FAF', 'IF', 'FACF') and old[2] == 'IAF'): fx[nm] = [p[0], p[1], role or (old[2] if old else '')]
-    return {'fx': fx, 'ap': list(ap.values()), 'st': st}
+    return {'fx': fx, 'ap': list(ap.values()), 'st': st, 'rwe': rwe}
 def rwfix(R, rw):
     """Bir pistin yaklaşmalarında (son yaklaşma + geçişler) geçen noktalar ve STAR noktaları."""
     S = set(n for v in R['st'].values() for n in v)

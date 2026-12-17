@@ -121,7 +121,7 @@ for ic, a in ads.items():
                 for f in L2:
                     S = cifp_lib.rwfix(CR, f['rwy']) if f['rwy'] else set()
                     f['fx'] = cifp_lib.passed(f['pts'], {k: v for k, v in fxl.items() if k in S})
-            cifp = {'cyc': CYC, 'fx': fxl, 'ap': CR['ap'], 'st': CR['st']}
+            cifp = {'cyc': CYC, 'fx': fxl, 'ap': CR['ap'], 'st': CR['st'], 'rwe': CR['rwe']}
     mx = max(a['bg'].values() or [1])
     bg = [[x, y, max(1, min(9, round(9 * math.log(c + 1) / math.log(mx + 1))))] for (x, y), c in a["bg"].items() if c > 3]
     outj = {'ad': ic, 'ref': a['ref'], 'elev': a['elev'], 'days': sorted(a['days']), 'rw': [{k: v for k, v in r.items() if k not in ('ld', 'hd')} for r in R], 'bgcell': BGC, 'bg': bg, 'fl': fl, **({'cifp': cifp} if cifp else {})}
