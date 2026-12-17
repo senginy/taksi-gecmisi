@@ -2,17 +2,19 @@ name: osm-kapsam
 on:
   push:
     branches: [osm-kapsam]
-    paths: ['osm/kapsam.py', '.github/workflows/osm-kapsam.yml']
+    paths: ['osm/kapsam.py', 'osm/gw.py', '.github/workflows/osm-kapsam.yml']
 permissions:
   contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
+      - run: python3 osm/gw.py
       - run: python3 osm/kapsam.py r
-      - run: |
-          git add osm/kapsam.json
-          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "osm kapsam sonucu" || true
+      - if: always()
+        run: |
+          git add osm/kapsam.json osm/gateway.json
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "osm kapsam + gateway sonucu" || true
           git push -q origin HEAD:osm-kapsam
