@@ -2,18 +2,18 @@ name: osm-kapsam
 on:
   push:
     branches: [osm-kapsam]
-    paths: ['osm/gateway_dl.py', '.github/workflows/osm-kapsam.yml']
+    paths: ['osm/cifp_sample.py', '.github/workflows/osm-kapsam.yml']
 permissions:
   contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: python3 osm/gateway_dl.py osm/gw $(python3 -c "import json;print(' '.join(json.load(open('osm/ads.json'))))") LTFM LTFJ
+      - run: python3 osm/cifp_sample.py 2>&1 | tee osm/cifp_log.txt
       - if: always()
         run: |
-          git add osm/gw
-          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "gateway ağları" || true
+          git add osm/cifp_sample.txt osm/cifp_log.txt || true
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "cifp örnek" || true
           git push -q origin HEAD:osm-kapsam
