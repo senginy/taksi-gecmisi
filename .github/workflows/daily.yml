@@ -1,5 +1,8 @@
 name: Taksi geçmişi (günlük)
 on:
+  push:
+    branches: [main]
+    paths: ['.github/calistir']   # elle tetik: bu dosya değişince çalışır (workflow_dispatch'e erişim olmadığında)
   schedule:
     - cron: '30 8 * * *'   # 08:30 UTC; adsb.lol bir önceki günü ~06:30 UTC'de yayımlıyor
   workflow_dispatch:
