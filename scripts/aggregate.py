@@ -2,6 +2,8 @@
 """Son N günün günlük dosyalarını meydan bazında birleştirir, site verisini yazar.
 Kullanım: aggregate.py <gün klasörü> <site klasörü> <runways.csv> [N=10]"""
 import sys, os, glob, json, math, csv, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import taxiroute
 DAYS, SITE, RWY = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 10
 files = sorted(glob.glob(os.path.join(DAYS, '*.json')))[-N:]
 BGC = 16
@@ -63,10 +65,38 @@ for ic, a in ads.items():
     xs = sorted(c[0] * BGC for c in bg) or [0]; ys = sorted(c[1] * BGC for c in bg) or [0]
     q = lambda L, p: L[min(len(L) - 1, int(len(L) * p))]
     bb = [q(xs, .005) - 200, q(xs, .995) + 200, q(ys, .005) - 200, q(ys, .995) + 200]
+    # taxiway adları: X-Plane Scenery Gateway taksi ağı (GPL); yoksa rota boş kalır
+    gwf = os.path.join(DAYS, 'gw', ic + '.json'); GW = None
+    try:
+        g = json.load(open(gwf))
+        if g.get('e'): GW = (taxiroute.graph(g, a['ref']), g)
+    except Exception: pass
+    def route(f, Rw=R):
+        if not GW or f.get('air') or not f.get('cells'): return []
+        try:
+            if f.get('path') and len(f['path']) > 2: pth = f['path']
+            else:
+                rr = rwy_air(Rw, f['end']) if f.get('air') else rwy_of(Rw, f['end'])
+                w = next((w for w in Rw if rr in (w['le'], w['he'])), None)
+                if not w: return []
+                thr, far = (w['a'], w['b']) if rr == w['le'] else (w['b'], w['a'])
+                pth = taxiroute.chain(f['cells'], 8, thr if f['kind'] == 'arr' else far, f['kind'] == 'dep', (w['a'], w['b']))
+            return taxiroute.match(pth, *GW[0])
+        except Exception: return []
     fl = {}
     for cs, L in a['fl'].items():
-        fl[cs] = [{'day': f['day'], 'kind': f['kind'], 'reg': f['reg'], 'type': f['type'], 't0': f['t0'], 't1': f['t1'], 'rwy': (rwy_air if f.get('air') else rwy_of)(R, f['end']), 'cells': f['cells'], **({'air': 1} if f.get('air') else {})} for f in sorted(L, key=lambda f: f['t0'])]
-    out = {'ad': ic, 'ref': a['ref'], 'cell': 8, 'bgcell': BGC, 'days': sorted(a['days']), 'rw': R, 'bb': bb, 'bg': bg, 'fl': fl}
+        fl[cs] = [{'day': f['day'], 'kind': f['kind'], 'reg': f['reg'], 'type': f['type'], 't0': f['t0'], 't1': f['t1'], 'rwy': (rwy_air if f.get('air') else rwy_of)(R, f['end']), 'cells': f['cells'], **({'route': route(f)} if GW else {}), **({'air': 1} if f.get('air') else {})} for f in sorted(L, key=lambda f: f['t0'])]
+    # taxiway ad etiketleri: her ad için en az 250 m aralıklı orta noktalar (haritada yazı)
+    twl = []
+    if GW:
+        S = GW[0][0]; seen = {}
+        for p, q, kind, nm in S:
+            if kind != 't' or not nm: continue
+            m = [round((p[0] + q[0]) / 2), round((p[1] + q[1]) / 2)]
+            if any(math.hypot(m[0] - u[0], m[1] - u[1]) < 250 for u in seen.get(nm, [])): continue
+            seen.setdefault(nm, []).append(m); twl.append([m[0], m[1], nm])
+    out = {'ad': ic, 'ref': a['ref'], 'cell': 8, 'bgcell': BGC, 'days': sorted(a['days']), 'rw': R, 'bb': bb, 'bg': bg, 'fl': fl,
+           **({'gw': {'scen': GW[1].get('scen'), 'date': GW[1].get('date')}, 'twl': twl} if GW else {})}
     json.dump(out, open(os.path.join(SITE, 'ad', ic + '.json'), 'w'), separators=(',', ':'))
     index['ads'][ic] = {cs: {'dep': sum(f['kind'] == 'dep' for f in L), 'arr': sum(f['kind'] == 'arr' for f in L)} for cs, L in fl.items()}
 json.dump(index, open(os.path.join(SITE, 'index.json'), 'w'), separators=(',', ':'))

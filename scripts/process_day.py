@@ -86,8 +86,13 @@ with tarfile.open(TAR, 'r:') as tf:
             c = cells_of(P, mv, 2, 60, 800)
             # pist tahmini için: inişte ilk, kalkışta son 12 yer noktası (yerel metre)
             ends = (G[:12] if kind == 'arr' else G[-12:])
+            # sıralı yol (yerel m, en az 10 m aralık): taxiway adı eşlemesi için
+            path = []
+            for p in mv:
+                q = P(p[1], p[2])
+                if not path or math.hypot(q[0] - path[-1][0], q[1] - path[-1][1]) >= 10: path.append([round(q[0]), round(q[1])])
             flights.append({'ad': ic, 'kind': kind, 'cs': call, 'reg': reg, 'type': fleet[reg], 't0': int(G[0][0]), 't1': int(G[-1][0]),
-                            'cells': sorted(c), 'end': [[round(v) for v in P(p[1], p[2])] for p in ends]})
+                            'cells': sorted(c), 'path': path, 'end': [[round(v) for v in P(p[1], p[2])] for p in ends]})
         # yer kapsaması olmayan meydanlar: son yaklaşma / ilk tırmanış noktalarından pist (yer izi yoksa)
         gt = [p[0] for p in pts if p[3] == 'ground']
         low = [p for p in pts if isinstance(p[3], (int, float)) and p[3] <= ALT_AIR and p[1] is not None]

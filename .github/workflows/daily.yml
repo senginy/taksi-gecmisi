@@ -32,6 +32,8 @@ jobs:
           ls work/days || true
       - name: Günleri işle
         run: scripts/run_days.sh work/days "${{ inputs.day }}"
+      - name: Taksi ağları (X-Plane Scenery Gateway, 14 günde bir)
+        run: python3 scripts/gateway.py work/days/gw $(python3 -c "import json,glob;print(' '.join(sorted({ic for f in glob.glob('work/days/*.json') for ic in json.load(open(f))['ads']})))") || true
       - name: Site verisini üret
         run: |
           mkdir -p site && cp web/* site/ 2>/dev/null || true
