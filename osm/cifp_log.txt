@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><productSet xmlns="http://arpa.ait.faa.gov/arpa_response"><status code="200" message="OK"/><edition editionName="CURRENT" format="ZIP"><editionDate>11/26/2026</editionDate><editionNumber>12</editionNumber><product productName="CIFP" url="https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_261126.zip"/></edition></productSet>
+URL https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_261126.zip
+['CIFP ATS and Enroute Coverage.pdf', 'CIFP Readme 2612.pdf', 'FAA CIFP Disclaimer.pdf', 'FAACIFP18', 'IN_CIFP.txt', 'Not In CIFP.xlsx']
+397414 6574
