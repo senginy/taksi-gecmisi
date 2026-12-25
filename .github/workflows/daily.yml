@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install orjson
+      - run: pip install orjson shapely
       - name: Önceki günleri yükle (state dalı)
         run: |
           mkdir -p work/days
@@ -44,6 +44,7 @@ jobs:
           mkdir -p site && cp web/* site/ 2>/dev/null || true
           python3 scripts/aggregate.py work/days site /tmp/runways.csv 10
           python3 scripts/aggregate_apr.py work/days/apr site /tmp/runways.csv 10
+          python3 scripts/layout.py work/days/lay site $(cat data/lay_ads.txt) $(python3 -c "import json;print(' '.join(json.load(open('site/index.json'))['ads']))") || true
           touch site/.nojekyll
       - name: State dalını güncelle
         run: |

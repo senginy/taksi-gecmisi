@@ -18,3 +18,5 @@ Uçuş Paketi Asistanı’nın **Taksi** sekmesine veri üretir. Her gün adsb.l
 `data/fleet.json`’a tescil ekle/çıkar (`"TC-XXX": "B77W"`).
 
 Kaynaklar: adsb.lol açık ADS-B arşivi (ODbL), OurAirports (public domain). Resmi doküman değildir.
+
+Meydan yerleşimi: `scripts/layout.py` X-Plane Scenery Gateway (GPL) paketlerinden pist, yüzey, adlı taksi yolu ve park yerlerini `site/lay/` altına yazar (liste `data/lay_ads.txt` + izi olan meydanlar, 14 günde bir yenilenir).
