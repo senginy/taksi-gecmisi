@@ -1,11 +1,11 @@
 #!/bin/bash
-# Eksik günleri (son 10 gün) işler. Kullanım: run_days.sh <gün klasörü> [tek gün YYYY-MM-DD]
+# Eksik günleri (son 20 gün) işler. Kullanım: run_days.sh <gün klasörü> [tek gün YYYY-MM-DD]
 set -u
 DAYS=$1; ONE=${2:-}
 mkdir -p "$DAYS"
 curl -sL -o /tmp/airports.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv
 curl -sL -o /tmp/runways.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv
-if [ -n "$ONE" ]; then LIST=$ONE; else LIST=$(for i in $(seq 10 -1 1); do date -u -d "$i days ago" +%Y-%m-%d; done); fi
+if [ -n "$ONE" ]; then LIST=$ONE; else LIST=$(for i in $(seq 20 -1 1); do date -u -d "$i days ago" +%Y-%m-%d; done); fi
 mkdir -p "$DAYS/apr"
 for D in $LIST; do
   [ -s "$DAYS/$D.json" ] && [ -s "$DAYS/apr/$D.json" ] && continue
@@ -21,6 +21,15 @@ for D in $LIST; do
   [ -s "$DAYS/apr/$D.json" ] || python3 scripts/approach_day.py /tmp/day.tar "$D" "$DAYS/apr/$D.json" data/fleet.json /tmp/airports.csv || rm -f "$DAYS/apr/$D.json"
   rm -f /tmp/day.tar
 done
-# 10 günden eskileri at
-ls "$DAYS"/*.json 2>/dev/null | sort | head -n -10 | xargs -r rm -f
-ls "$DAYS"/apr/*.json 2>/dev/null | sort | head -n -10 | xargs -r rm -f
+# 20 günden eskileri at; 10 günden eskilerin zeminini (tüm trafik, en büyük kısım) sil: yalnız filo izleri kalır
+ls "$DAYS"/*.json 2>/dev/null | sort | head -n -20 | xargs -r rm -f
+ls "$DAYS"/apr/*.json 2>/dev/null | sort | head -n -20 | xargs -r rm -f
+python3 - "$DAYS" <<'PY'
+import sys, glob, json
+for p in ('/*.json', '/apr/*.json'):
+    for f in sorted(glob.glob(sys.argv[1] + p))[:-10]:
+        d = json.load(open(f))
+        if any(a['bg'] for a in d['ads'].values()):
+            for a in d['ads'].values(): a['bg'] = []
+            json.dump(d, open(f, 'w'), separators=(',', ':'))
+PY

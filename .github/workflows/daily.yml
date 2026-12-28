@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       day:
-        description: 'Tek gün (YYYY-MM-DD); boş bırakılırsa son 10 günün eksikleri'
+        description: 'Tek gün (YYYY-MM-DD); boş bırakılırsa son 20 günün eksikleri'
         required: false
       rebuild:
-        description: 'Son 10 günü baştan işle (state silinir)'
+        description: 'Son 20 günü baştan işle (state silinir)'
         type: boolean
         default: false
 permissions:
@@ -44,7 +44,9 @@ jobs:
           mkdir -p site && cp web/* site/ 2>/dev/null || true
           python3 scripts/aggregate.py work/days site /tmp/runways.csv 10
           python3 scripts/aggregate_apr.py work/days/apr site /tmp/runways.csv 10
-          python3 scripts/layout.py work/days/lay site $(cat data/lay_ads.txt) $(python3 -c "import json;print(' '.join(json.load(open('site/index.json'))['ads']))") || true
+          python3 scripts/aggregate.py work/days site /tmp/runways.csv 10 10          # 11-20. günler: ad2, apr2
+          python3 scripts/aggregate_apr.py work/days/apr site /tmp/runways.csv 10 10
+          python3 scripts/layout.py work/days/lay site $(cat data/lay_ads.txt) $(python3 -c "import json;print(' '.join({**json.load(open('site/index.json'))['ads'],**json.load(open('site/ad2/index.json'))['ads']}))") || true
           touch site/.nojekyll
       - name: State dalını güncelle
         run: |

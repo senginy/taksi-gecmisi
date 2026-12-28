@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Son N günün günlük dosyalarını meydan bazında birleştirir, site verisini yazar.
-Kullanım: aggregate.py <gün klasörü> <site klasörü> <runways.csv> [N=10]"""
+Kullanım: aggregate.py <gün klasörü> <site klasörü> <runways.csv> [N=10] [OFF=0]
+OFF > 0: en yeni OFF gün atlanır, önceki N gün <site>/ad2 altına zeminsiz (bg) yazılır (uygulamada “Son 20 gün” seçilince inen ek)."""
 import sys, os, glob, json, math, csv, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import taxiroute
-DAYS, SITE, RWY = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 10
-files = sorted(glob.glob(os.path.join(DAYS, '*.json')))[-N:]
+DAYS, SITE, RWY = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 10; OFF = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+SUB = 'ad2' if OFF else 'ad'
+files = sorted(glob.glob(os.path.join(DAYS, '*.json')))[-(N + OFF):(-OFF or None)]
 BGC = 16
 ads = {}
 for fn in files:
@@ -14,7 +16,7 @@ for fn in files:
         a = ads.setdefault(ic, {'ref': A['ref'], 'bg': {}, 'fl': {}, 'days': set()})
         a['days'].add(day)
         k = BGC // d['cell']
-        for x, y, c in A['bg']:
+        for x, y, c in ([] if OFF else A['bg']):
             key = (x // k, y // k); a['bg'][key] = a['bg'].get(key, 0) + c
     for f in d['flights']:
         a = ads.get(f['ad'])
@@ -50,7 +52,7 @@ def rwy_of(R, q):
         if best is None or dd < best[0]: best = (dd, r, (vx * dx + vy * dy) > 0)
     if not best or best[0] > 120: return ''
     return best[1]['le'] if best[2] else best[1]['he']
-os.makedirs(os.path.join(SITE, 'ad'), exist_ok=True)
+os.makedirs(os.path.join(SITE, SUB), exist_ok=True)
 index = {'updated': time.strftime('%Y-%m-%dT%H:%MZ', time.gmtime()), 'days': [json.load(open(f))['day'] for f in files], 'ads': {}}
 for ic, a in ads.items():
     P = proj(a['ref'])
@@ -97,7 +99,7 @@ for ic, a in ads.items():
             seen.setdefault(nm, []).append(m); twl.append([m[0], m[1], nm])
     out = {'ad': ic, 'ref': a['ref'], 'cell': 8, 'bgcell': BGC, 'days': sorted(a['days']), 'rw': R, 'bb': bb, 'bg': bg, 'fl': fl,
            **({'gw': {'scen': GW[1].get('scen'), 'date': GW[1].get('date')}, 'twl': twl} if GW else {})}
-    json.dump(out, open(os.path.join(SITE, 'ad', ic + '.json'), 'w'), separators=(',', ':'))
+    json.dump(out, open(os.path.join(SITE, SUB, ic + '.json'), 'w'), separators=(',', ':'))
     index['ads'][ic] = {cs: {'dep': sum(f['kind'] == 'dep' for f in L), 'arr': sum(f['kind'] == 'arr' for f in L)} for cs, L in fl.items()}
-json.dump(index, open(os.path.join(SITE, 'index.json'), 'w'), separators=(',', ':'))
+json.dump(index, open(os.path.join(SITE, 'ad2/index.json' if OFF else 'index.json'), 'w'), separators=(',', ':'))
 print('airports', len(ads), 'days', len(files))

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Son N günün yaklaşma dosyalarını (son 6000 ft) meydan bazında birleştirir: site/apr/index.json ve site/apr/<ICAO>.json.
-Kullanım: aggregate_apr.py <yaklaşma gün klasörü> <site klasörü> <runways.csv> [N=10]
+Kullanım: aggregate_apr.py <yaklaşma gün klasörü> <site klasörü> <runways.csv> [N=10] [OFF=0]
+OFF > 0: en yeni OFF gün atlanır, önceki N gün <site>/apr2 altına zeminsiz yazılır (“Son 20 gün” eki).
 Her iniş için: iniş pisti (teker koyma noktası + son noktaların yönü), eşiğe kalan iz mesafesi (d),
 finale katılış noktası, süzülüşün başladığı nokta (geriye doğru ilk düz uçuş: 0,8 NM'de 120 ft'ten az alçalma) ve
 yalnız finalde (pist uzantısında, yanal ≤ 1500 m, eşiğe ≤ 12 NM) ve süzülüşteyken 3°'den sapma
@@ -10,10 +11,11 @@ LTFM yazılmaz (ana üs)."""
 import sys, os, glob, json, math, csv, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cifp_lib
-DAYS, SITE, RWY = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 10
+DAYS, SITE, RWY = sys.argv[1:4]; N = int(sys.argv[4]) if len(sys.argv) > 4 else 10; OFF = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+SUB = 'apr2' if OFF else 'apr'
 SKIP = {'LTFM'}
 BGC = 500
-files = sorted(glob.glob(os.path.join(DAYS, '*.json')))[-N:]
+files = sorted(glob.glob(os.path.join(DAYS, '*.json')))[-(N + OFF):(-OFF or None)]
 # FAA CIFP (ABD meydanları): önbellek <gün klasörü>/../cifp/<döngü>.txt
 CF = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(DAYS)), 'cifp', '*.txt')))
 CL = open(CF[-1]).read().splitlines() if CF else []; CYC = os.path.basename(CF[-1])[:6] if CF else None
@@ -26,7 +28,7 @@ for fn in files:
         a = ads.setdefault(ic, {'ref': A['ref'], 'elev': A.get('elev', 0), 'bg': {}, 'fl': {}, 'days': set()})
         a['days'].add(day)
         k = BGC // d['cell']
-        for x, y, c in A['bg']:
+        for x, y, c in ([] if OFF else A['bg']):
             key = (x // k, y // k); a['bg'][key] = a['bg'].get(key, 0) + c
     for f in d['arr']:
         a = ads.get(f['ad'])
@@ -54,7 +56,7 @@ def landing(R, f, ng=0):
             if lat > (250 if ng else 120) or along < (-4000 if ng else -300) or along > L: continue
             if best is None or lat < best[0]: best = (lat, name, (Tx, Ty), (ux, uy), along)
     return best
-os.makedirs(os.path.join(SITE, 'apr'), exist_ok=True)
+os.makedirs(os.path.join(SITE, SUB), exist_ok=True)
 index = {'updated': time.strftime('%Y-%m-%dT%H:%MZ', time.gmtime()), 'days': [json.load(open(f))['day'] for f in files], 'ads': {}}
 for ic, a in ads.items():
     P = proj(a['ref']); R = []
@@ -125,7 +127,7 @@ for ic, a in ads.items():
     mx = max(a['bg'].values() or [1])
     bg = [[x, y, max(1, min(9, round(9 * math.log(c + 1) / math.log(mx + 1))))] for (x, y), c in a["bg"].items() if c > 3]
     outj = {'ad': ic, 'ref': a['ref'], 'elev': a['elev'], 'days': sorted(a['days']), 'rw': [{k: v for k, v in r.items() if k not in ('ld', 'hd')} for r in R], 'bgcell': BGC, 'bg': bg, 'fl': fl, **({'cifp': cifp} if cifp else {})}
-    json.dump(outj, open(os.path.join(SITE, 'apr', ic + '.json'), 'w'), separators=(',', ':'))
+    json.dump(outj, open(os.path.join(SITE, SUB, ic + '.json'), 'w'), separators=(',', ':'))
     index['ads'][ic] = {cs: len(L) for cs, L in fl.items()}
-json.dump(index, open(os.path.join(SITE, 'apr', 'index.json'), 'w'), separators=(',', ':'))
+json.dump(index, open(os.path.join(SITE, SUB, 'index.json'), 'w'), separators=(',', ':'))
 print('apr airports', len(ads), 'days', len(files))
