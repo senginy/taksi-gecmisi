@@ -5,6 +5,7 @@ DAYS=$1; ONE=${2:-}
 mkdir -p "$DAYS"
 curl -sL -o /tmp/airports.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv
 curl -sL -o /tmp/runways.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv
+python3 scripts/pist_duzelt.py /tmp/runways.csv || true
 if [ -n "$ONE" ]; then LIST=$ONE; else LIST=$(for i in $(seq 20 -1 1); do date -u -d "$i days ago" +%Y-%m-%d; done); fi
 mkdir -p "$DAYS/apr"
 for D in $LIST; do
